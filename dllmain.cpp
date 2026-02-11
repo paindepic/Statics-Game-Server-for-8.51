@@ -1,4 +1,13 @@
 // dllmain.cpp : Définit le point d'entrée de l'application DLL.
+
+#if __has_include("sdk/SDK.hpp") && __has_include("minhook/MinHook.h")
+#define VOLCANO_FULL_SERVER_BUILD 1
+#else
+#define VOLCANO_FULL_SERVER_BUILD 0
+#endif
+
+#if VOLCANO_FULL_SERVER_BUILD
+
 #include "gaymode.h"
 #include "framework.h"
 #include "PC.h"
@@ -166,3 +175,18 @@ BOOL APIENTRY DllMain( HMODULE hModule,
     return TRUE;
 }
 
+#else
+
+#include <Windows.h>
+
+BOOL APIENTRY DllMain(HMODULE, DWORD ul_reason_for_call, LPVOID)
+{
+    if (ul_reason_for_call == DLL_PROCESS_ATTACH)
+    {
+        OutputDebugStringA("[Volcano-8.51] Build mode: fallback (SDK/minhook missing).\\n");
+    }
+
+    return TRUE;
+}
+
+#endif
