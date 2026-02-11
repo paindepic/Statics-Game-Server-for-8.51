@@ -108,8 +108,18 @@ static bool bMcp = true;
 void (*DispatchReqOG)(__int64 a1, __int64* a2, int a3);
 void DispatchReqHook(__int64 a1, __int64* a2, int a3)
 {
-	LOG_("DispatchRequest: 0x{:x}", __int64(_ReturnAddress()) - __int64(GetModuleHandleW(0)))
+	LOG_("DispatchRequest: 0x{:x}", __int64(_ReturnAddress()) - __int64(GetModuleHandleW(0)));
 	return DispatchReqOG(a1, a2, bMcp ? 3 : a3);
+}
+
+inline void Log(const std::string& Message)
+{
+	LOG_("{}", Message);
+}
+
+inline void Log(const char* Message)
+{
+	LOG_("{}", Message ? Message : "");
 }
 
 char __fastcall CanActivateAbility(__int64 a1, unsigned int a2, DWORD* a3, __int64 a4, __int64 a5, __int64* a6)
@@ -246,7 +256,8 @@ void VirtualHook(void* Objce, int Index, void* Detour, void** OG = nullptr)
 template<typename UEType>
 UEType* StaticFindObject(const std::string& ObjectName, UClass* Class = UObject::StaticClass())
 {
-	auto OrigInName = std::wstring(ObjectName.begin(), ObjectName.end()).c_str();
+	std::wstring WideName(ObjectName.begin(), ObjectName.end());
+	auto OrigInName = WideName.c_str();
 	static void* (*StaticFindObjectOG)(UClass*, UObject * Package, const wchar_t* OrigInName, bool ExactClass) = decltype(StaticFindObjectOG)(__int64(GetModuleHandleW(0)) + 0x1E825F0);
 	return (UEType*)StaticFindObjectOG(Class, nullptr, OrigInName, false);
 }
@@ -259,7 +270,8 @@ T* StaticLoadObject(const std::string& Name)
 	if (!Object)
 	{
 		static void* (*StaticLoadObjectOG)(UClass * Class, UObject * InOuter, const TCHAR * Name, const TCHAR * Filename, uint32_t LoadFlags, UObject * Sandbox, bool bAllowObjectReconciliation, void*) = decltype(StaticLoadObjectOG)(__int64(GetModuleHandleW(0)) + 0x1E82EE0);
-		auto NameO = std::wstring(Name.begin(), Name.end()).c_str();
+		std::wstring WideName(Name.begin(), Name.end());
+		auto NameO = WideName.c_str();
 		Object = (T*)StaticLoadObjectOG(T::StaticClass(), nullptr, NameO, nullptr, 0, nullptr, false, nullptr);
 	}
 
@@ -467,40 +479,4 @@ static bool (*InternalTryActivateAbility)(UAbilitySystemComponent* AbilitySystem
 static FGameplayAbilitySpecHandle(*GiveAbilityAndActivateOnce)(UAbilitySystemComponent* ASC, FGameplayAbilitySpecHandle*, FGameplayAbilitySpec) = nullptr; // TODO: Find offset
 
 // SpawnActor template
-template<typename ActorType = AActor>
-ActorType* SpawnActor(FTransform SpawnTransform, UClass* Class = ActorType::StaticClass())
-{
-	FActorSpawnParameters SpawnParams{};
-	return (ActorType*)GetWorld()->SpawnActor(Class, &SpawnTransform.Translation, &SpawnTransform.Rotation, SpawnParams);
-}
-
-// StaticLoadObject wrapper  
-template<typename T>
-T* StaticLoadObject(const wchar_t* Path)
-{
-	static void* (*StaticLoadObjectOG)(UClass* Class, UObject* InOuter, const TCHAR* Name, const TCHAR* Filename, uint32_t LoadFlags, UObject* Sandbox, bool bAllowObjectReconciliation, void*) = decltype(StaticLoadObjectOG)(GetOffsetBRUH(0x1F38190));
-	return (T*)StaticLoadObjectOG(T::StaticClass(), nullptr, Path, nullptr, 0, nullptr, false, nullptr);
-}
-
-// VirtualHook template
-template<typename T>
-void VirtualHook(void* Instance, int Idx, void* Detour, void** OG = nullptr)
-{
-	void** VTable = *(void***)Instance;
-	if (OG)
-		*OG = VTable[Idx];
-
-	DWORD OldProtect;
-	if (VirtualProtect(&VTable[Idx], 8, PAGE_EXECUTE_READWRITE, &OldProtect))
-	{
-		VTable[Idx] = Detour;
-		VirtualProtect(&VTable[Idx], 8, OldProtect, &OldProtect);
-	}
-}
-
-template<typename T>
-T* GetDefObj()
-{
-	return (T*)T::StaticClass()->DefaultObject;
-}
-
+// NOTE: Legacy duplicate helper definitions removed to avoid redefinition errors.
